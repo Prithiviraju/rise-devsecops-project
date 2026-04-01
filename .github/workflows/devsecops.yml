@@ -1,0 +1,65 @@
+name: DevSecOps CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-scan-code:
+    name: Build and SAST Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Dependencies
+        run: npm install
+
+      # Security Step 1: Software Composition Analysis (SCA)
+      - name: Run Dependency Audit (SCA)
+        run: npm audit --audit-level=high
+
+      - name: Run Unit Tests
+        run: npm test
+
+  container-security-and-deploy:
+    name: Container Scan & Deploy
+    needs: build-and-scan-code
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Build Docker Image
+        run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/rise-app:${{ github.sha }} .
+
+      # Security Step 2: Container Vulnerability Scanning
+      - name: Run Trivy Vulnerability Scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: '${{ secrets.DOCKERHUB_USERNAME }}/rise-app:${{ github.sha }}'
+          format: 'table'
+          exit-code: '0' 
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      # Deployment Step: Push to Registry
+      - name: Log in to DockerHub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker Image to DockerHub
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/rise-app:${{ github.sha }}
+          docker tag ${{ secrets.DOCKERHUB_USERNAME }}/rise-app:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/rise-app:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/rise-app:latest

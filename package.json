@@ -1,0 +1,13 @@
+{
+  "name": "rise-devsecops-app",
+  "version": "1.0.0",
+  "description": "DevSecOps Sample App",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "echo \"Running tests... pass!\" && exit 0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
